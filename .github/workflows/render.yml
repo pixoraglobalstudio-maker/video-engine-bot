@@ -1,0 +1,50 @@
+name: Render Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      style:
+        description: "Gaya (stikman-cerita atau rid-animations)"
+        required: true
+        default: "stikman-cerita"
+      ratio:
+        description: "Rasio (16:9 atau 9:16)"
+        required: true
+        default: "16:9"
+      narasi:
+        description: "Teks narasi dipisah | per adegan"
+        required: true
+        default: "Dunia 10 tahun lagi penuh perubahan teknologi.|Apakah kita siap menghadapinya?"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python & FFmpeg
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y python3 python3-pil ffmpeg
+      - name: Siapkan script.json dari input
+        run: |
+          python3 -c '
+          import json, os
+          style = os.environ["IN_STYLE"]
+          ratio = os.environ["IN_RATIO"]
+          parts = [p.strip() for p in os.environ["IN_NARASI"].split("|") if p.strip()]
+          scenes = [{"text": p, "pause": 1.0, "character": "raka_tanya", "bg_color": "#1E293B"} for p in parts]
+          os.makedirs("input", exist_ok=True)
+          with open("input/script.json", "w", encoding="utf-8") as f:
+              json.dump({"style": style, "aspect_ratio": ratio, "title": "Auto Video", "scenes": scenes}, f, ensure_ascii=False, indent=2)
+          '
+        env:
+          IN_STYLE: ${{ inputs.style }}
+          IN_RATIO: ${{ inputs.ratio }}
+          IN_NARASI: ${{ inputs.narasi }}
+      - name: Jalankan render.py
+        run: python3 render.py
+      - name: Simpan hasil video sebagai Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hasil-video-mp4
+          path: output/final_video.mp4
